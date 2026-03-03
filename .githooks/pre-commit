@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+changed_cs_py=$(git diff --cached --name-only -- '*.cs' '*.py' || true)
+
+if [[ -z "${changed_cs_py// }" ]]; then
+  exit 0
+fi
+
+echo "🔍 pre-commit: detected staged C#/Python files:" >&2
+echo "$changed_cs_py" >&2
+
+diff_chunk=$(git diff --cached -- '*.cs' '*.py' || true)
+debug_hits=$(printf '%s\n' "$diff_chunk" | grep -nE 'Debugger\.Break|System\.Diagnostics\.Debug|pdb\.set_trace' || true)
+
+if [[ -n "${debug_hits// }" ]]; then
+  echo "⚠️  Potential debug statements staged (Debugger/Debug/pdb.set_trace):" >&2
+  echo "$debug_hits" >&2
+fi
+
+prompt() {
+  local question="$1"
+  local answer
+  while true; do
+    read -r -p "$question [y/N]: " answer || true
+    case "$answer" in
+      [yY]) return 0 ;;
+      [nN]|'') echo "Commit aborted. Please address the reminder above." >&2; exit 1 ;;
+      *) echo "Please answer y or n." >&2 ;;
+    esac
+  done
+}
+
+prompt "Have you followed the repo's best practices (tests/docs/ADRs)?"
+prompt "Have you removed temporary debug logs and breakpoints?"
+prompt "Have you run the appropriate vulnerability checks (dotnet list package --vulnerable / pip audit)?"
+
+echo "✅ Pre-commit reminders acknowledged." >&2
