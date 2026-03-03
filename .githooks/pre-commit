@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ -n "${SKIP_SIMPLE_PRECOMMIT:-}" ]]; then
+  echo "⚠️  SKIP_SIMPLE_PRECOMMIT set; skipping custom hook." >&2
+  exit 0
+fi
+
 changed_cs_py=$(git diff --cached --name-only -- '*.cs' '*.py' || true)
 
 if [[ -z "${changed_cs_py// }" ]]; then
@@ -11,18 +16,29 @@ echo "🔍 pre-commit: detected staged C#/Python files:" >&2
 echo "$changed_cs_py" >&2
 
 diff_chunk=$(git diff --cached -- '*.cs' '*.py' || true)
-debug_hits=$(printf '%s\n' "$diff_chunk" | grep -nE 'Debugger\.Break|System\.Diagnostics\.Debug|pdb\.set_trace' || true)
+debug_hits=$(printf '%s\n' "$diff_chunk" | grep -nE 'Debugger\\.Break|System\\.Diagnostics\\.Debug|pdb\\.set_trace' || true)
 
 if [[ -n "${debug_hits// }" ]]; then
   echo "⚠️  Potential debug statements staged (Debugger/Debug/pdb.set_trace):" >&2
   echo "$debug_hits" >&2
 fi
 
+tty_device="/dev/tty"
+
 prompt() {
   local question="$1"
   local answer
+
+  if [[ ! -r "$tty_device" ]]; then
+    echo "⚠️  No interactive terminal available; skipping reminder: $question" >&2
+    return 0
+  fi
+
   while true; do
-    read -r -p "$question [y/N]: " answer || true
+    if ! read -r -p "$question [y/N]: " answer <"$tty_device"; then
+      echo "⚠️  Unable to read from terminal; skipping reminder." >&2
+      return 0
+    fi
     case "$answer" in
       [yY]) return 0 ;;
       [nN]|'') echo "Commit aborted. Please address the reminder above." >&2; exit 1 ;;
@@ -34,5 +50,6 @@ prompt() {
 prompt "Have you followed the repo's best practices (tests/docs/ADRs)?"
 prompt "Have you removed temporary debug logs and breakpoints?"
 prompt "Have you run the appropriate vulnerability checks (dotnet list package --vulnerable / pip audit)?"
+prompt "Have you run the appropriate linters, formatters and tests? did they pass?"
 
 echo "✅ Pre-commit reminders acknowledged." >&2

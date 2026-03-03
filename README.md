@@ -110,8 +110,9 @@ git config core.hooksPath .githooks
 ```
 
 Whenever staged `.cs` or `.py` files exist, the hook:
-- Reminds you about best practices, debug log cleanup, and vulnerability checks.
+- Reminds you about best practices, debug log cleanup, and vulnerability checks (interactive prompts use `/dev/tty`).
 - Warns if obvious debug helpers (e.g., `Debugger.Break`, `pdb.set_trace`) appear in the staged diff.
+- Honors `SKIP_SIMPLE_PRECOMMIT=1` if you must bypass it temporarily (e.g., CI).
 
 ## Success Metrics
 By the end of six months you should be able to:
